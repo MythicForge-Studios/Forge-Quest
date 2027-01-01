@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Quest Forge — VTT</title>
+<style>
+  :root {
+    --parchment:#e8d5a9; --parchment-dark:#c9b483; --wood:#3a2414; --wood-light:#5a3a22;
+    --ink:#2a1a0e; --gold:#d4a537; --red:#7a2020; --green:#2f5a2f; --blue:#24415a;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:'Georgia', serif; color:var(--ink);
+    background: radial-gradient(circle at 50% 30%, #4a2f1a, #1d120a 80%); min-height:100vh; }
+  header { display:flex; align-items:center; justify-content:space-between;
+    padding:10px 18px; background:linear-gradient(#3a2414,#22140a);
+    border-bottom:3px solid var(--gold); color:var(--parchment); }
+  header h1 { font-size:18px; margin:0; letter-spacing:1px; }
+  .badge { background:var(--parchment); color:var(--ink); padding:3px 10px;
+    border-radius:4px; font-size:12px; }
+  .layout { display:grid; grid-template-columns: 1fr 320px; gap:14px; padding:14px; }
+  .table { background:linear-gradient(135deg,#4a2f1a,#2e1c0f); border:2px solid #1a0f06;
+    border-radius:10px; padding:16px; box-shadow: inset 0 0 60px rgba(0,0,0,.6); min-height:70vh; }
+  .panel { background:var(--parchment); border:2px solid var(--parchment-dark);
+    border-radius:8px; padding:10px; box-shadow:0 4px 12px rgba(0,0,0,.5); }
+  .panel h2 { margin:0 0 8px; font-size:14px; border-bottom:1px solid var(--parchment-dark);
+    padding-bottom:4px; letter-spacing:1px; }
+  .decks { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+  .deck { background:var(--blue); color:var(--parchment); border:2px solid var(--gold);
+    border-radius:6px; padding:10px 14px; min-width:110px; text-align:center; cursor:pointer; }
+  .deck:hover { filter:brightness(1.15); }
+  .deck.used { background:#555; cursor:default; }
+  .party { display:flex; gap:12px; flex-wrap:wrap; }
+  .char-card { background:var(--parchment); border:2px solid var(--parchment-dark);
+    border-radius:6px; padding:8px 10px; min-width:150px; cursor:pointer; }
+  .char-card:hover { box-shadow:0 0 0 2px var(--gold); }
+  .char-card .name { font-weight:bold; font-size:14px; }
+  .char-card .meta { font-size:11px; color:#6a5a3a; }
+  .char-card .stats { font-size:12px; margin-top:4px; }
+  .hp { color:var(--red); }
+  .chat-log { height:260px; overflow-y:auto; background:#f4e8cc; border:1px solid var(--parchment-dark);
+    border-radius:4px; padding:6px; font-size:12px; margin-bottom:6px; }
+  .chat-log .sys { color:#6a5a3a; font-style:italic; }
+  .chat-log .msg b { color:var(--blue); }
+  .chat-log .roll { color:#3a5a2f; font-family:monospace; }
+  .row { display:flex; gap:6px; align-items:center; }
+  input, select, button { font-family:inherit; font-size:13px; padding:5px 8px;
+    border-radius:4px; border:1px solid var(--parchment-dark); }
+  button { background:var(--wood-light); color:var(--parchment); border:none; cursor:pointer; }
+  button:hover { background:var(--wood); }
+  button.gold { background:var(--gold); color:var(--ink); font-weight:bold; }
+  button.red { background:var(--red); }
+  button.green { background:var(--green); }
+  button.small { font-size:11px; padding:3px 7px; }
+  .challenge-card { background:var(--parchment); border:3px solid var(--gold);
+    border-radius:8px; padding:12px; margin:10px 0; }
+  .challenge-card .label { font-size:11px; font-weight:bold; letter-spacing:1px;
+    padding:2px 8px; border-radius:3px; display:inline-block; margin-bottom:6px; }
+  .label.MANDATORY { background:var(--red); color:#fff; }
+  .label.OPTIONAL { background:var(--green); color:#fff; }
+  .muted { color:#6a5a3a; font-size:12px; }
+  .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.7);
+    display:flex; align-items:center; justify-content:center; z-index:50; }
+  .modal { background:var(--parchment); border:3px solid var(--gold); border-radius:10px;
+    padding:20px; max-width:640px; width:94%; max-height:90vh; overflow-y:auto;
+    box-shadow:0 8px 30px rgba(0,0,0,.8); }
+  .modal h2 { margin-top:0; }
+  .modal h3 { margin:14px 0 6px; font-size:14px; border-bottom:1px solid var(--parchment-dark); }
+  .hidden { display:none; }
+  .die-btn { font-size:20px; padding:8px 16px; margin:4px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .sheet-attr { display:flex; align-items:center; gap:6px; background:#f4e8cc;
+    border:1px solid var(--parchment-dark); border-radius:4px; padding:4px 8px; }
+  .sheet-attr b { width:42px; }
+  .sheet-attr .val { font-size:16px; min-width:24px; text-align:center; }
+  .skill-row { display:flex; align-items:center; gap:6px; padding:3px 0; border-bottom:1px dashed #d8c79f; }
+  .tier { font-size:11px; padding:1px 6px; border-radius:3px; }
+  .tier.Beginner { background:#ccc; } .tier.Trained { background:#9cbf8f; }
+  .tier.Skilled { background:#6fa3d8; } .tier.Expert { background:#d4a537; }
+  .item-row { display:flex; align-items:center; gap:6px; padding:3px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>⚒ Quest Forge</h1>
+  <div>
+    <span class="badge" id="phaseBadge">lobby</span>
+    <span class="badge" id="hostBadge">—</span>
+    <button class="gold small" id="openMySheet">My Sheet</button>
+  </div>
+</header>
+
+<div class="modal-backdrop" id="entryModal">
+  <div class="modal">
+    <h2>Join the Party — Quest Forge</h2>
+    <p class="muted">Enter a room code and your name. First to join becomes host.</p>
+    <div class="row" style="margin-bottom:8px">
+      <input id="roomInput" placeholder="Room code (e.g. dragon)" value="dragon" />
+      <input id="nameInput" placeholder="Your name" />
+    </div>
+    <button class="gold" id="joinBtn">Enter</button>
+    <p class="muted" id="entryError" style="color:var(--red)"></p>
+  </div>
+</div>
+
+<div class="modal-backdrop hidden" id="raceModal">
+  <div class="modal">
+    <h2>Choose Your Race</h2>
+    <p class="muted">Per rulebook §2, your race is chosen on entry and locked for the session. Background is randomized.</p>
+    <div id="raceButtons" class="row" style="flex-wrap:wrap"></div>
+  </div>
+</div>
+
+<div class="modal-backdrop hidden" id="sheetModal">
+  <div class="modal" id="sheetContent"></div>
+</div>
+
+<div class="layout">
+  <main class="table" id="tabletop">
+    <div class="decks">
+      <div class="deck" id="questDeck">🗺 Quest Deck</div>
+      <div class="deck" id="challengeDeck">⚔ Challenge Deck</div>
+      <div class="deck used">☠ Used Challenges <span id="usedCount">0</span></div>
+    </div>
+    <div id="questArea"></div>
+    <div id="challengeArea"></div>
+    <h2 style="color:var(--parchment); font-size:14px; margin:16px 0 8px">Party — click a card to view sheet</h2>
+    <div class="party" id="partyArea"></div>
+  </main>
+
+  <aside style="display:flex; flex-direction:column; gap:12px">
+    <div class="panel">
+      <h2>Chat</h2>
+      <div class="chat-log" id="chatLog"></div>
+      <div class="row">
+        <input id="chatInput" placeholder="Message the party…" style="flex:1" />
+        <button id="chatSend">Send</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Dice Roller (D6 / D12)</h2>
+      <div class="row" style="flex-wrap:wrap">
+        <button class="die-btn" data-dice="6" data-count="1">D6</button>
+        <button class="die-btn" data-dice="6" data-count="2">2D6</button>
+        <button class="die-btn" data-dice="12" data-count="1">D12</button>
+        <button class="die-btn" data-dice="12" data-count="2">2D12</button>
+      </div>
+      <p class="muted">2D12 doubles = success (alt-solution rule §7).</p>
+    </div>
+    <div class="panel">
+      <h2>Host Controls</h2>
+      <div id="hostControls"></div>
+    </div>
+  </aside>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket = io();
+let myId = null, state = null, isHost = false, openSheetId = null;
+const $ = id => document.getElementById(id);
+const chatLog = $('chatLog');
+const ATTRS = ['str','agi','end','int','per'];
+const TIERS = [['Beginner',0],['Trained',50],['Skilled',150],['Expert',300]];
+
+function log(el, html, cls='') {
+  const div = document.createElement('div'); div.className = cls; div.innerHTML = html;
+  el.appendChild(div); el.scrollTop = el.scrollHeight;
+}
+function sys(msg){ log(chatLog, `» ${msg}`, 'sys'); }
+function tierOf(xp){ let t=TIERS[0]; for (const [n,th] of TIERS) if (xp>=th) t=[n,th]; return t[0]; }
+
+$('joinBtn').onclick = () => {
+  const room = $('roomInput').value.trim(), name = $('nameInput').value.trim();
+  if (!room || !name) { $('entryError').textContent = 'Both fields required.'; return; }
+  socket.emit('joinRoom', { roomId: room, name });
+};
+socket.on('connect', () => { myId = socket.id; });
+socket.on('connect_error', e => $('entryError').textContent = 'Connection error: ' + e.message);
+
+socket.on('state', s => {
+  state = s; myId = socket.id; isHost = s.hostId === socket.id;
+  $('entryModal').classList.add('hidden');
+  $('phaseBadge').textContent = s.phase;
+  $('hostBadge').textContent = isHost ? 'HOST' : 'player';
+  const me = s.players.find(p => p.id === myId);
+  if (me && !me.raceLocked) showRaceModal(); else $('raceModal').classList.add('hidden');
+  renderParty(s); renderQuest(s); renderHost(s);
+  if (openSheetId) renderSheet(openSheetId);
+});
+
+$('openMySheet').onclick = () => { openSheetId = myId; renderSheet(myId); };
+
+function showRaceModal() {
+  const modal = $('raceModal'); modal.classList.remove('hidden');
+  const wrap = $('raceButtons'); wrap.innerHTML = '';
+  ['Human','Elf','Dwarf','Orc','Halfling'].forEach(r => {
+    const b = document.createElement('button'); b.textContent = r; b.className = 'gold';
+    b.onclick = () => { socket.emit('chooseRace', { race: r }); modal.classList.add('hidden'); };
+    wrap.appendChild(b);
+  });
+}
+
+function renderParty(s) {
+  const area = $('partyArea'); area.innerHTML = '';
+  s.players.forEach(p => {
+    const d = document.createElement('div'); d.className = 'char-card';
+    d.onclick = () => { openSheetId = p.id; renderSheet(p.id); };
+    d.innerHTML = `
+      <div class="name">${p.name}${p.id === s.hostId ? ' 👑' : ''}</div>
+      <div class="meta">${p.race || '—'} · ${p.background || 'no background yet'}</div>
+      <div class="stats"><span class="hp">❤ ${p.hp}/${p.maxHp}</span> &nbsp; Lvl ${p.level} · XP ${p.xp}</div>
+      <div class="stats">STR ${p.attrs.str ?? '-'} AGI ${p.attrs.agi ?? '-'} END ${p.attrs.end ?? '-'} INT ${p.attrs.int ?? '-'} PER ${p.attrs.per ?? '-'}</div>
+      <div class="stats">🎒 ${p.satchel.length}/${p.satchelSlots} · 🪙 ${p.gold} · ⭐ ${p.renown}</div>`;
+    area.appendChild(d);
+  });
+}
+
+function renderQuest(s) {
+  const qArea = $('questArea'), cArea = $('challengeArea');
+  qArea.innerHTML = ''; cArea.innerHTML = '';
+  if (!s.quest) { qArea.innerHTML = '<p class="muted" style="color:var(--parchment-dark)">No active quest. Host: draw a quest from the Quest Deck.</p>'; return; }
+  const q = s.quest;
+  qArea.innerHTML = `
+    <div class="challenge-card">
+      <div class="label" style="background:var(--blue);color:#fff">QUEST · ${q.category}</div>
+      <h3 style="margin:4px 0">${q.card.title}</h3>
+      <p><b>Situation:</b> ${q.card.situation}</p>
+      <p><b>Objective:</b> ${q.card.objective}</p>
+      <p><b>Reward:</b> ${q.card.reward} &nbsp; | &nbsp; <b>Failure:</b> ${q.card.failure}</p>
+      <p class="muted">Challenges completed: ${q.completed} / ${q.challenges.length} (minimum 3 to succeed)</p>
+      ${q.accepted ? '' : `<button class="green" onclick="socket.emit('acceptQuest',{accept:true})">Accept Quest</button>
+        <button class="red" onclick="socket.emit('acceptQuest',{accept:false})">Decline</button>`}
+    </div>`;
+  q.challenges.slice(0, q.revealed).forEach((ch, i) => {
+    const div = document.createElement('div'); div.className = 'challenge-card';
+    const isLast = i === q.revealed - 1;
+    div.innerHTML = `
+      <div class="label ${ch.label}">${ch.label}</div>
+      <h3 style="margin:4px 0">${ch.title}</h3>
+      <p>${ch.text}</p>
+      <p class="muted">Suggested check: ${ch.check} · Difficulty ${ch.difficulty}</p>`;
+    if (isLast) {
+      const btns = document.createElement('div'); btns.className = 'row';
+      const comp = document.createElement('button'); comp.className = 'green'; comp.textContent = 'Complete';
+      comp.onclick = () => socket.emit('resolveChallenge', { index: i, completed: true });
+      btns.appendChild(comp);
+      if (ch.label === 'OPTIONAL') {
+        const skip = document.createElement('button'); skip.className = 'red'; skip.textContent = 'Skip';
+        skip.onclick = () => socket.emit('resolveChallenge', { index: i, completed: false });
+        btns.appendChild(skip);
+      }
+      div.appendChild(btns);
+    }
+    cArea.appendChild(div);
+  });
+  if (q.revealed < q.challenges.length) {
+    const revealBtn = document.createElement('button');
+    revealBtn.className = 'gold'; revealBtn.textContent = 'Reveal Next Challenge';
+    revealBtn.onclick = () => socket.emit('revealChallenge'); revealBtn.disabled = !isHost;
+    cArea.appendChild(revealBtn);
+  } else {
+    const fin = document.createElement('button');
+    fin.className = 'gold'; fin.textContent = 'Finish Quest (host)';
+    fin.onclick = () => socket.emit('finishQuest'); fin.disabled = !isHost;
+    cArea.appendChild(fin);
+  }
+}
+
+function renderHost(s) {
+  const h = $('hostControls'); h.innerHTML = '';
+  if (!isHost) { h.innerHTML = '<p class="muted">Only the host can start the campaign and draw cards.</p>'; return; }
+  if (s.phase === 'lobby') {
+    const b = document.createElement('button'); b.className = 'gold'; b.textContent = 'Open Guild Lobby';
+    b.onclick = () => socket.emit('enterGuild'); h.appendChild(b);
+  } else if (s.phase === 'guild' && !s.campaign) {
+    const sel = document.createElement('select');
+    ['Save a Kingdom','Rescue','Exploration','Escort'].forEach(c => {
+      const o = document.createElement('option'); o.value = c; o.textContent = c; sel.appendChild(o);
+    });
+    const b = document.createElement('button'); b.className = 'gold'; b.textContent = 'Start Campaign';
+    b.onclick = () => socket.emit('startCampaign', { type: sel.value });
+    h.appendChild(sel); h.appendChild(document.createElement('br')); h.appendChild(b);
+  } else if (s.phase === 'table') {
+    const sel = document.createElement('select');
+    ['Rescue','Exploration','Escort'].forEach(c => {
+      const o = document.createElement('option'); o.value = c; o.textContent = c; sel.appendChild(o);
+    });
+    const num = document.createElement('input'); num.type = 'number'; num.min = 3; num.max = 7; num.value = 3;
+    const b = document.createElement('button'); b.className = 'gold'; b.textContent = 'Draw Quest (3–7 challenges)';
+    b.onclick = () => socket.emit('drawQuest', { category: sel.value, challengeCount: parseInt(num.value, 10) });
+    h.appendChild(sel); h.appendChild(num); h.appendChild(document.createElement('br')); h.appendChild(b);
+  }
+}
+
+function renderSheet(playerId) {
+  if (!state) return;
+  const p = state.players.find(x => x.id === playerId);
+  if (!p) { $('sheetModal').classList.add('hidden'); return; }
+  const isOwner = p.id === myId;
+  const modal = $('sheetModal'); modal.classList.remove('hidden');
+  const c = $('sheetContent');
+  c.innerHTML = `
+    <div class="row" style="justify-content:space-between">
+      <h2>${p.name} — Character Sheet</h2>
+      <button class="small" onclick="closeSheet()">✕ Close</button>
+    </div>
+    <p class="muted">${p.race || '—'} · ${p.background || '—'} · Level ${p.level} · Quest XP ${p.xp}</p>
+    ${isOwner ? `<div class="row"><input id="nameEdit" value="${p.name}" /><button class="small gold" onclick="rename()">Rename</button></div>` : ''}
+    <h3>Attributes (PROVISIONAL starting values)</h3>
+    <div class="grid2">
+      ${ATTRS.map(a => `
+        <div class="sheet-attr">
+          <b>${a.toUpperCase()}</b><span class="val">${p.attrs[a] ?? '-'}</span>
+          ${isOwner && p.pendingAttributePoints > 0 ? `<button class="small gold" onclick="spendAttr('${a}')">+1</button>` : ''}
+        </div>`).join('')}
+    </div>
+    ${isOwner ? `<p class="muted">Pending attribute points: <b>${p.pendingAttributePoints}</b> (spend between quests — §5)</p>` : ''}
+    <h3>Health</h3>
+    <div class="row">
+      <span class="hp" style="font-size:18px">❤ ${p.hp} / ${p.maxHp}</span>
+      ${isOwner ? `
+        <button class="small green" onclick="heal(1)">+1</button>
+        <button class="small green" onclick="heal(5)">+5</button>
+        <button class="small red" onclick="damage(1)">-1</button>
+        <button class="small red" onclick="damage(5)">-5</button>` : ''}
+    </div>
+    <h3>Skills <span class="muted">(Skill XP per §5)</span></h3>
+    <div>
+      ${Object.entries(p.skills || {}).map(([name, xp]) => `
+        <div class="skill-row">
+          <span style="width:110px">${name}</span>
+          <span class="tier ${tierOf(xp)}">${tierOf(xp)}</span>
+          <span class="muted">${xp} XP</span>
+          ${isOwner ? `<input type="number" min="1" placeholder="+XP" style="width:60px" onchange="addSkillXp('${name}', this.value); this.value='';">` : ''}
+          ${isOwner && xp === 0 ? `<button class="small red" onclick="removeSkill('${name}')">✕</button>` : ''}
+        </div>`).join('')}
+      ${isOwner ? `<div class="row" style="margin-top:6px">
+        <input id="newSkill" placeholder="New skill (e.g. Lockpicking)" />
+        <button class="small" onclick="addSkill()">Add Skill</button>
+      </div>` : ''}
+    </div>
+    <h3>Satchel (${p.satchel.length}/${p.satchelSlots} slots)</h3>
+    <div>
+      ${p.satchel.length === 0 ? '<p class="muted">Empty.</p>' : ''}
+      ${p.satchel.map((it, i) => `
+        <div class="item-row">
+          <span style="flex:1"><b>${it.name}</b> ×${it.qty} <span class="muted">${it.note || ''}</span></span>
+          ${isOwner ? `<button class="small red" onclick="removeItem(${i})">Drop</button>` : ''}
+        </div>`).join('')}
+      ${isOwner ? `<div class="row" style="margin-top:6px">
+        <input id="itemName" placeholder="Item name" />
+        <input id="itemQty" type="number" min="1" value="1" style="width:60px" />
+        <input id="itemNote" placeholder="Note (optional)" />
+        <button class="small green" onclick="addItem()">Add</button>
+      </div>
+      <button class="small" onclick="upgradeSatchel()">Upgrade satchel (25 gold)</button>` : ''}
+    </div>
+    <h3>Wealth & Renown</h3>
+    <div class="row"><span>🪙 ${p.gold} gold</span> <span>⭐ ${p.renown} renown</span></div>
+  `;
+}
+
+function closeSheet(){ $('sheetModal').classList.add('hidden'); openSheetId = null; }
+function rename(){ const v = $('nameEdit').value.trim(); if (v) socket.emit('sheet:updateName', { name: v }); }
+function heal(n){ socket.emit('sheet:heal', { amount: n }); }
+function damage(n){ socket.emit('sheet:damage', { amount: n }); }
+function addSkill(){ const v = $('newSkill').value.trim(); if (v) socket.emit('sheet:addSkill', { name: v }); }
+function removeSkill(n){ socket.emit('sheet:removeSkill', { name: n }); }
+function addSkillXp(skill, val){ const n = parseInt(val,10); if (n>0) socket.emit('sheet:addSkillXp', { skill, amount: n }); }
+function addItem(){
+  const name = $('itemName').value.trim(); const qty = parseInt($('itemQty').value,10)||1; const note = $('itemNote').value.trim();
+  if (!name) return; socket.emit('sheet:addItem', { name, qty, note });
+  $('itemName').value=''; $('itemNote').value='';
+}
+function removeItem(i){ socket.emit('sheet:removeItem', { index: i }); }
+function upgradeSatchel(){ socket.emit('sheet:upgradeSatchel'); }
+function spendAttr(a){ socket.emit('sheet:spendAttr', { attr: a }); }
+
+$('chatSend').onclick = sendChat;
+$('chatInput').onkeydown = e => { if (e.key === 'Enter') sendChat(); };
+function sendChat(){ const t = $('chatInput').value.trim(); if (!t) return; socket.emit('chat', { text: t }); $('chatInput').value=''; }
+socket.on('chat', m => log(chatLog, `<b>${m.name}:</b> ${m.text}`, 'msg'));
+socket.on('system', m => sys(m));
+socket.on('roll', r => {
+  const dbl = r.doubles ? ' 🎯 DOUBLES — SUCCESS (alt-solution rule)' : '';
+  log(chatLog, `🎲 <b>${r.name}</b> rolled ${r.count}D${r.dice}: [${r.rolls.join(', ')}] = <b>${r.total}</b>${dbl}`, 'roll');
+});
+document.querySelectorAll('.die-btn').forEach(b => {
+  b.onclick = () => socket.emit('roll', { dice: +b.dataset.dice, count: +b.dataset.count });
+});
+</script>
+</body>
+</html>
